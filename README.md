@@ -9,30 +9,6 @@ Laboratorio académico de Servicios Cloud para una operación pesquera en Chimbo
 - **Operación.** Gitea aloja el registro de imágenes y el flujo de despliegue de Odoo dev. Rancher permite administrar el clúster. Grafana reúne tableros y alertas. MinIO almacena los datos sintéticos de analítica y, en un bucket separado, las copias de Velero.
 - **Pilotos.** Keycloak se probó con Grafana y Gitea. Traefik, Redis y RabbitMQ se probaron en una demo de patrones. La sala física de la Fase 10, el uso de nube pública y la alta disponibilidad entre nodos son propuestas para una etapa posterior.
 
-## Cómo organizar la entrega en GitHub
-
-Coloca este `README.md` en la raíz. Conserva los nombres y la estructura interna de los paquetes de cada fase, incluidos los archivos ocultos. Si el equipo ya usa nombres distintos, documenta su ubicación real. Esta distribución es una referencia para publicar el código y asociar las evidencias con el informe.
-
-```text
-README.md
-.gitignore
-docs/
-  Informe-final.docx
-  Resumen-ejecutivo.docx
-  evidencias/
-  bitacora-semanal.md
-Exalmar-Fase-2/
-Exalmar-Fase-3/
-Exalmar-Fase-4/
-Exalmar-Fase-5/
-Exalmar-Fase-6/
-Exalmar-Fase-7/
-Exalmar-Fase-8/
-Exalmar-Fase-9/
-```
-
-El informe puede conservarse en la nube del equipo. En ese caso, registra su ubicación autorizada en el README de entrega. Incluye las guías de fase junto a sus paquetes, y la arquitectura C4, el plano y las tablas de costos junto al capítulo que los explica. Mantén las evidencias identificadas por fase y prueba, con fecha y resultado. Publica una revisión etiquetada para que las evidencias correspondan a una versión concreta del código.
-
 ## Reproducción por etapas
 
 ### 1. Preparar el entorno
@@ -106,3 +82,6 @@ Los manifiestos y scripts permiten reconstruir partes del laboratorio por etapas
 - **Secrets y exclusiones.** Versiona plantillas sin valores reales. Excluye `.env`, `.local/`, `.identidad-local/`, kubeconfigs, estados y planes de Terraform, tokens, claves privadas, configuraciones WireGuard reales, manifiestos de registro de Rancher, datos de Gitea, copias de bases y archivos de exportación de VM. Revisa también que las capturas y los registros carezcan de credenciales o datos personales antes de publicar.
 - **Participación.** Cada integrante registra sus aportes con su propia cuenta. La bitácora semanal indica fecha, integrante, trabajo realizado, incidentes, decisiones y referencia al commit o evidencia.
 - **Conservación de hitos.** Conserva las instantáneas o exportaciones de las VM y los respaldos en almacenamiento autorizado. Anota qué revisión del repositorio corresponde a cada hito y cómo se accede a sus respaldos de forma controlada.
+
+Este repositorio contiene las guías, manifiestos y scripts para reproducir el laboratorio. El informe final reúne los resultados de cada fase y la propuesta de infraestructura.
+Proyecto realizado por los alumnos de la Universidad Nacional del Santa, Chimbote, Perú, en el marco del curso de Servicios Cloud.

@@ -1,52 +1,187 @@
 # Exalmar Cloud
 
-Laboratorio académico de Servicios Cloud para una operación pesquera en Chimbote y su coordinación con Lima. El proyecto integra Odoo para la gestión operativa, Metabase para reportes y un prototipo de Pesaje. Usa datos ficticios y una sede remota simulada. El informe final reúne el diagnóstico, los ensayos de laboratorio y la propuesta de infraestructura para la empresa.
+Laboratorio académico de **Servicios Cloud** para una operación pesquera en Chimbote coordinada desde Lima. El proyecto integra aplicaciones empresariales, análisis, procesamiento distribuido, segmentación de red y prácticas de operación sobre un clúster **k3s**.
+
+Los datos utilizados son ficticios y la sede remota, los nodos, las VM y los servicios se simulan o despliegan dentro del laboratorio.
+
+<div align="center">
+
+[![License: MIT](https://img.shields.io/badge/Licencia-MIT-yellow.svg)](LICENSE)
+[![Kubernetes](https://img.shields.io/badge/Kubernetes-k3s-326CE5?logo=kubernetes&logoColor=white)](https://k3s.io/)
+[![Docker](https://img.shields.io/badge/Contenedores-Docker-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
+[![Docker Compose](https://img.shields.io/badge/Orquestación-Docker_Compose-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
+[![PostgreSQL](https://img.shields.io/badge/Base_de_datos-PostgreSQL-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Python](https://img.shields.io/badge/Python-3-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Spark](https://img.shields.io/badge/Procesamiento-Apache_Spark-E25A1C?logo=apachespark&logoColor=white)](https://spark.apache.org/)
+[![Terraform](https://img.shields.io/badge/IaC-Terraform-844FBA?logo=terraform&logoColor=white)](https://www.terraform.io/)
+[![Ansible](https://img.shields.io/badge/Configuración-Ansible-EE0000?logo=ansible&logoColor=white)](https://www.ansible.com/)
+
+</div>
+
+## Contenido
+
+- [Arquitectura del laboratorio](#arquitectura-del-laboratorio)
+- [Tecnologías utilizadas](#tecnologías-utilizadas)
+- [Complejidad del proyecto](#complejidad-del-proyecto)
+- [Reproducción por etapas](#reproducción-por-etapas)
+- [Comprobación rápida](#comprobación-rápida)
+- [Seguridad y buenas prácticas](#seguridad-y-buenas-prácticas)
+- [Licencia](#licencia)
 
 ## Arquitectura del laboratorio
 
-- **Plataforma.** Control y dos workers forman un clúster k3s. Producción del laboratorio usa el namespace `exalmar` y desarrollo usa `exalmar-dev`. Odoo conserva sus datos en PostgreSQL.
-- **Red.** VirtualBox y OPNsense segmentan gestión, servicios y datos. La demo usa WireGuard para la sede simulada. Tailscale comunica los nodos del clúster. Pesaje corre en una VM dedicada con MariaDB y permanece en la zona de datos.
-- **Operación.** Gitea aloja el registro de imágenes y el flujo de despliegue de Odoo dev. Rancher permite administrar el clúster. Grafana reúne tableros y alertas. MinIO almacena los datos sintéticos de analítica y, en un bucket separado, las copias de Velero.
-- **Pilotos.** Keycloak se probó con Grafana y Gitea. Traefik, Redis y RabbitMQ se probaron en una demo de patrones. La sala física de la Fase 10, el uso de nube pública y la alta disponibilidad entre nodos son propuestas para una etapa posterior.
+![Topología de red de Exalmar](Documents/TOPOLOGIA.png)
+
+La infraestructura se organiza en tres zonas principales:
+
+| Zona | Red | Componentes principales |
+|---|---:|---|
+| Gestión | `10.44.10.0/24` | OPNsense, administración del laboratorio y accesos internos |
+| Servicios | `10.44.20.0/24` | Control k3s, workers, MetalLB, Traefik, Odoo, Metabase y carga |
+| Datos | `10.44.30.0/24` | Pesaje, PostgreSQL, MariaDB y almacenamiento local |
+
+- **Sede Lima simulada:** cliente WireGuard en Windows con el endpoint local `127.0.0.1:51824`; túnel hacia `10.44.40.0/24`.
+- **OPNsense:** funciona como router, firewall y punto de entrada del túnel.
+- **Clúster k3s:** un nodo Control y dos Workers administrados por Tailscale.
+- **Aplicaciones:** Odoo se ejecuta sobre PostgreSQL y Metabase utiliza PostgreSQL como fuente de datos.
+- **Pesaje:** prototipo independiente desplegado en una VM del laboratorio con PHP y MariaDB.
+- **Acceso:** Traefik publica los servicios; MetalLB entrega balanceo de carga dentro de la red.
+- **Observabilidad:** Grafana, Loki, Alloy y Prometheus supervisan servicios y recursos.
+
+### Arquitectura lógica
+
+```mermaid
+flowchart LR
+    Windows["Cliente WireGuard<br/>Windows"] -->|10.44.40.0/24| OPN["OPNsense<br/>Router y firewall"]
+    OPN --> Control["Control k3s"]
+    OPN --> VLAN10["VLAN 10<br/>Gestión"]
+    OPN --> VLAN20["VLAN 20<br/>Servicios"]
+    OPN --> VLAN30["VLAN 30<br/>Datos"]
+
+    Control --> Worker1["Worker 1"]
+    Control --> Worker2["Worker 2"]
+
+    VLAN20 --> Odoo["Odoo"]
+    Odoo --> PostgreSQL["PostgreSQL"]
+    VLAN20 --> Metabase["Metabase"]
+    Metabase --> PostgreSQL
+    VLAN30 --> Pesaje["Pesaje<br/>PHP + MariaDB"]
+```
+
+## Tecnologías utilizadas
+
+### Plataforma e infraestructura
+
+| Tecnología | Uso en el proyecto |
+|---|---|
+| VirtualBox | Creación de VM para Control, workers y servicios auxiliares |
+| Ubuntu/Linux | Sistema operativo de las VM y los scripts de operación |
+| k3s y Kubernetes | Orquestación de contenedores y despliegue por manifiestos |
+| Docker y Docker Compose | Contenerización y ejecución local |
+| OPNsense y WireGuard | Segmentación, firewall y conexión VPN |
+| Tailscale | Comunicación privada entre los nodos del laboratorio |
+| MetalLB y Traefik | Balanceo de carga e ingress |
+| Terraform y Ansible | Aprovisionamiento y configuración de infraestructura |
+
+### Aplicaciones y datos
+
+| Tecnología | Uso en el proyecto |
+|---|---|
+| Odoo | Gestión operativa de la operación pesquera |
+| PostgreSQL | Base de datos principal de Odoo y analítica |
+| Metabase | Consultas y visualización de datos |
+| PHP | Prototipo de interfaz de Pesaje |
+| MariaDB | Persistencia del prototipo de Pesaje |
+| Python y Apache Spark | Generación de datos y procesamiento distribuido |
+| k6 | Pruebas de carga y rendimiento |
+
+### DevOps y operación
+
+| Tecnología | Uso en el proyecto |
+|---|---|
+| Gitea y Gitea Actions | Registro de imágenes y automatización de despliegues |
+| Rancher | Administración visual del clúster |
+| Helm | Instalación y gestión de herramientas de observabilidad |
+| Grafana, Loki y Alloy | Métricas, tableros y recolección de logs |
+| Prometheus | Métricas y alertas del entorno |
+| Keycloak | Piloto de identidad y autenticación |
+| MinIO | Almacenamiento compatible con S3 para analítica y respaldos |
+| Velero | Copias de seguridad y restauración de recursos |
+| Bash | Automatización de instalación, pruebas y operación |
+
+## Complejidad del proyecto
+
+El proyecto tiene una complejidad **alta**, principalmente por integrar infraestructura, red, aplicaciones y operación en un entorno distribuido.
+
+- **Infraestructura:** tres VLAN, routing, firewall, VPN, múltiples VM y balanceo interno.
+- **Orquestación:** clúster k3s con namespaces, Secrets, PVC, HPA, PDB y sondas.
+- **Datos:** PostgreSQL, MariaDB, persistencia por volúmenes y restauración controlada.
+- **Procesamiento:** comparación entre ejecución secuencial en Python y Apache Spark.
+- **Automatización:** Terraform, Ansible, scripts Bash y pipeline en Gitea.
+- **Operación:** monitoreo, escalabilidad, pruebas de carga, resiliencia y respaldos.
+- **Nivel recomendado de preparación:** intermedio-avanzado. La instalación completa requiere conocimientos de Linux, redes, contenedores y Kubernetes.
 
 ## Reproducción por etapas
 
 ### 1. Preparar el entorno
 
-1. Para un entorno nuevo, prepara VirtualBox, las VM Linux de Control y los dos workers, y sus discos. Usa OPNsense y Pesaje al reproducir la segmentación. Las VM de CI y Rancher se levantan cuando se comprueba su función. Puedes partir de exportaciones autorizadas del equipo o recrearlas con los ajustes descritos en cada guía.
-2. Configura la red privada del equipo, la comunicación entre nodos y el acceso a Internet necesario para descargar paquetes. Registra los nombres de nodos, las versiones de k3s, Docker Compose, Helm, Velero y los charts. Para repetir pruebas de rendimiento, registra también recursos de las VM, versión de la imagen y configuración de cada corrida.
-3. Copia los archivos `.env.example` a `.env` donde corresponda y crea tus credenciales localmente. En k3s, prepara los Secrets de cada namespace y configura el registro de Gitea en los nodos usando `k8s/registries.yaml` de la Fase 2 como referencia. Confirma la organización, el nombre y la etiqueta de cada imagen publicada antes de desplegar.
-4. Sigue el orden de la tabla. Las guías contienen las variables de cada entorno y los pasos de verificación. Comprueba un bloque antes de pasar al siguiente. En un laboratorio existente, conserva la configuración operativa y aplica los cambios específicos de la fase.
+1. Prepara VirtualBox, las VM Linux de Control y los dos workers. Usa OPNsense y la VM de Pesaje para reproducir la segmentación.
+2. Configura la comunicación privada entre nodos, el acceso a Internet y el túnel VPN.
+3. Copia las plantillas `.env.example` a `.env` donde corresponda y crea credenciales locales.
+4. En k3s, prepara los Secrets de cada namespace y configura el registro de Gitea si se utiliza el pipeline.
+5. Sigue el orden de las fases y verifica cada bloque antes de continuar.
 
-### 2. Ejecutar y comprobar cada fase
+### 2. Ejecutar cada fase
 
-| Fase | Punto de entrada y orden | Evidencia para el informe final |
+| Fase | Punto de entrada | Evidencia |
 |---|---|---|
-| **1. Diagnóstico** | Usa los supuestos, el inventario y el diseño de base del informe para preparar el laboratorio. | Diagnóstico, alcance, estrategia cloud y preparación del hipervisor. |
-| **2. Contenedores y clúster** | En `Exalmar-Fase-2`, levanta Gitea con `gitea/docker-compose.yml`, construye y etiqueta Odoo y Metabase y publica las imágenes. En k3s, aplica namespace y configuración, crea los Secrets y luego despliega PostgreSQL, Odoo y Metabase con los manifiestos numerados de `k8s/`. Inicializa datos ficticios. | Tres nodos `Ready`, imágenes publicadas, servicios y volúmenes listos. |
-| **3. Procesamiento distribuido** | En `Exalmar-Fase-3`, configura `.env`, levanta el Compose y genera el conjunto de prueba. Usa el bloque de comandos de abajo. | Indicadores coincidentes entre Python y Spark y la comparación de tiempos en `resultados/comparacion.md`. |
-| **4. Red y Pesaje** | Usa la guía de OPNsense y WireGuard. En la VM de Pesaje, `legado/setup.sh` instala el prototipo. En Control, aplica los manifiestos de MetalLB y Traefik en el orden `01` → `02` → `03` después de preparar la red y el servicio de balanceo. | Diagrama, VPN, acceso autorizado a Pesaje, bloqueo desde la sede simulada y publicación de Odoo y Metabase. |
-| **5. Orquestación y gestión** | Aplica `k8s/01-entornos.yaml`, crea los Secrets de dev y aplica `k8s/02-odoo-dev.yaml` con el registro efectivo. Usa `terraform/` y `ansible/` para las VM auxiliares. Configura el runner en Gitea y registra el clúster en Rancher según la guía. | Separación de entornos y permisos, provisión de VM, ejecución del pipeline en `dev` y vista de Rancher. |
-| **6. Monitoreo** | En `Exalmar-Fase-6`, ejecuta `bash instalar.sh`. Con una base dev inicializada, usa `bash negocio.sh NOMBRE_BASE_DEV` y carga `dashboards/` y `k8s/alertas.yaml` siguiendo la guía. | Tableros de Operaciones y Gerencia y pruebas de disponibilidad y latencia. |
-| **7. Escalabilidad** | Usa los archivos del paquete corregido. Comprueba métricas de recursos, aplica `02-hpa.yaml` y empieza con `bash k6-odoo.sh NOMBRE_BASE_DEV 1 1m`. Sigue la guía para las corridas comparables, Pesaje y las reglas temporales de ubicación. | Salidas de k6, gráfico de réplicas y resultados de ubicación. Conserva también las corridas que incumplieron el objetivo de carga. |
-| **8. Arquitectura e identidad** | Conserva el C4, la matriz de evaluación y las decisiones de arquitectura. En `patrones/` usa `preparar.sh` y Compose. En `identidad/` configura Keycloak, la CA, los clientes y la integración del piloto para Grafana y Gitea. | Diagramas C4, evidencias de los tres patrones, inicio de sesión y decisiones justificadas. |
-| **9. Resiliencia** | En `Exalmar-Fase-9`, aplica las sondas y presupuestos de interrupción según el README. Prepara MinIO con `preparar-minio.sh` y Velero. Configura los exportadores y confirma el respaldo antes de los fallos. Restaura PostgreSQL dev en un namespace limpio y verifica la copia. | Bitácora, respaldos completados, restauración, PVC nuevo, hash y consulta de datos. Incluye `PLAN-Y-BITACORA.md` y las evidencias del punto 5. |
-| **10. Centro de datos** | Incluye en el informe el dimensionamiento, el plano conceptual y el cálculo a 36 meses para centro propio, nube privada y nube pública. | Plano, especificaciones, comparación de costos y recomendación con supuestos. |
-| **11. Integración** | Reúne las fases en el informe final y relaciona sus anexos con esta tabla. Adjunta el resumen ejecutivo de dos páginas y usa una revisión identificable del repositorio para la entrega. | Informe final, resumen ejecutivo y repositorio con guías, código y registros por fase. |
+| 1. Diagnóstico | Inventario, supuestos y diseño base | Alcance y preparación del hipervisor |
+| 2. Contenedores y clúster | `docker-compose.yml`, `odoo/`, `metabase/`, `k8s/` | Nodos Ready, servicios y volúmenes |
+| 3. Procesamiento distribuido | `Exalmar-Fase-3/` | Comparación Python/Spark |
+| 4. Red y Pesaje | `Exalmar-Fase-4/`, `legado/` | VPN, VLAN, acceso y publicación |
+| 5. Orquestación y gestión | `Exalmar-Fase-5/` | Entornos, IaC, CI/CD y Rancher |
+| 6. Monitoreo | `Exalmar-Fase-6/` | Dashboards, logs y alertas |
+| 7. Escalabilidad | `Exalmar-Fase-7/` | HPA y resultados de k6 |
+| 8. Arquitectura e identidad | `Exalmar-Fase-8/` | C4, patrones e identidad |
+| 9. Resiliencia | `Exalmar-Fase-9/` | Respaldos y restauración |
+| 10. Centro de datos | Documentos del proyecto | Dimensionamiento y comparación de costos |
+| 11. Integración | Informe y anexos | Entrega final y trazabilidad |
 
-Para repetir el procesamiento del conjunto ficticio desde la carpeta de la Fase 3:
+### 3. Ejecutar el procesamiento distribuido
+
+Desde `Exalmar-Fase-3/`:
 
 ```bash
 cp -n .env.example .env
-# Antes de continuar, completa el archivo .env con credenciales propias.
+# Completa las variables locales antes de continuar.
 docker compose up -d --build --scale worker=2
 docker compose exec -T runner python3 generar.py
 bash medir.sh
 ```
 
-### 3. Verificar una instalación existente
+Los resultados quedan disponibles en `Exalmar-Fase-3/resultados/`.
 
-Ejecuta en Control las consultas que correspondan a las fases instaladas. Son chequeos de estado. Los nombres de pods, los tiempos y la ubicación pueden variar entre instalaciones.
+## Comprobación rápida
+
+### Probar Odoo y Metabase con Docker Compose
+
+Desde la raíz del repositorio:
+
+```bash
+cp -n .env.example .env
+# Completa POSTGRES_PASSWORD en .env.
+docker compose up -d --build db odoo metabase
+docker compose ps
+```
+
+- Odoo: `http://127.0.0.1:8069`
+- Metabase: `http://127.0.0.1:3000`
+
+Esta ruta usa volúmenes locales de Compose. El despliegue en k3s utiliza volúmenes y manifiestos propios.
+
+### Comprobar el clúster
+
+Ejecuta estos comandos en el nodo Control:
 
 ```bash
 sudo k3s kubectl get nodes -o wide
@@ -58,30 +193,20 @@ sudo velero --kubeconfig /etc/rancher/k3s/k3s.yaml backup-location get
 sudo velero --kubeconfig /etc/rancher/k3s/k3s.yaml backup get
 ```
 
-- **Servicios.** Abre Odoo y Metabase con el acceso autorizado y confirma que puedes consultar los datos ficticios. Comprueba Pesaje desde Gestión y el bloqueo directo desde la sede simulada. Para Grafana, usa el acceso local documentado en la Fase 6.
-- **Automatización.** El workflow `Exalmar-Fase-5/.gitea/workflows/odoo-dev.yml` se instala en `.gitea/workflows/` de la raíz del repositorio de Gitea junto con los archivos de Odoo. Se ejecuta en Gitea Actions con el runner y sus Secrets. GitHub sirve para publicar la documentación y el código.
-- **Respaldos.** En el ensayo, Velero recuperó el volcado de PostgreSQL dev. Se comparó su SHA-256 y se comprobó la marca anterior al respaldo, la ausencia de la marca posterior y dos pedidos ficticios. Si se corta la copia por `kubectl exec` o `kubectl cp`, consulta la bitácora de la Fase 9. El procedimiento alternativo importa desde el exportador hacia el PostgreSQL recuperado mediante un servicio interno temporal. Para recuperar Odoo completo, conserva también su almacén de archivos de forma consistente con la base.
+Los nombres de pods, tiempos y ubicación pueden variar según la instalación.
 
-### Prueba inicial con Docker Compose
+## Seguridad y buenas prácticas
 
-Para comprobar Odoo y Metabase sin levantar todo k3s, usa un host Linux del laboratorio con Docker Compose y los puertos locales 8069 y 3000 disponibles. En `Exalmar-Fase-2`, crea la configuración desde la plantilla y reemplaza la clave de ejemplo por una local antes de levantar los servicios.
+- Versiona plantillas, no archivos `.env`, tokens, claves privadas o credenciales reales.
+- Excluye kubeconfigs, estados de Terraform, configuraciones reales de VPN, copias de bases y exportaciones de VM.
+- Revisa capturas y registros antes de publicar para evitar credenciales o datos personales.
+- Usa datos ficticios en todas las pruebas de carga, fallos y restauración.
+- Conserva imágenes, respaldos y exportaciones de VM en almacenamiento autorizado.
+- El pipeline de Gitea debe ejecutarse con Secrets internos y permisos mínimos.
+- El despliegue actual es un laboratorio; no está diseñado como una configuración de producción.
 
-```bash
-cp -n .env.example .env
-# Completa POSTGRES_PASSWORD en .env antes de continuar.
-docker compose up -d --build db odoo metabase
-docker compose ps
-```
+## Licencia
 
-Desde el navegador de ese host abre `http://127.0.0.1:8069` y `http://127.0.0.1:3000`. Crea una base ficticia en Odoo. Esta comprobación usa los volúmenes de Compose. El despliegue en k3s usa volúmenes propios.
+Este proyecto está bajo la [Licencia MIT](LICENSE).
 
-## Alcance reproducible y operación del repositorio
-
-Los manifiestos y scripts permiten reconstruir partes del laboratorio por etapas. El resultado depende de la red, las versiones, las imágenes y los datos de prueba. VirtualBox, OPNsense, WireGuard, Tailscale, la autorización del runner y los clientes de Keycloak requieren ajustes del equipo. Completa esos pasos en el entorno autorizado. Las pruebas de carga y fallos se hacen sobre el laboratorio con datos de prueba y una ventana coordinada.
-
-- **Secrets y exclusiones.** Versiona plantillas sin valores reales. Excluye `.env`, `.local/`, `.identidad-local/`, kubeconfigs, estados y planes de Terraform, tokens, claves privadas, configuraciones WireGuard reales, manifiestos de registro de Rancher, datos de Gitea, copias de bases y archivos de exportación de VM. Revisa también que las capturas y los registros carezcan de credenciales o datos personales antes de publicar.
-- **Participación.** Cada integrante registra sus aportes con su propia cuenta. La bitácora semanal indica fecha, integrante, trabajo realizado, incidentes, decisiones y referencia al commit o evidencia.
-- **Conservación de hitos.** Conserva las instantáneas o exportaciones de las VM y los respaldos en almacenamiento autorizado. Anota qué revisión del repositorio corresponde a cada hito y cómo se accede a sus respaldos de forma controlada.
-
-Este repositorio contiene las guías, manifiestos y scripts para reproducir el laboratorio. El informe final reúne los resultados de cada fase y la propuesta de infraestructura.
-Proyecto realizado por los alumnos de la Universidad Nacional del Santa, Chimbote, Perú, en el marco del curso de Servicios Cloud.
+El repositorio contiene las guías, manifiestos y scripts necesarios para reproducir el laboratorio. El informe final reúne los resultados de las fases y la propuesta de infraestructura del curso de Servicios Cloud.
